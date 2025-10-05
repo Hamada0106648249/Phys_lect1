@@ -1,404 +1,300 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ANS Hero — Autonomic Physiology Game</title>
-<!--
-  ANS Hero — A single‑file educational web game for Lecture 1: Physiology of PNS (ANS).
-  Topics covered (from the provided lecture):
-  • Neurotransmitters (ACh, NE) and fiber types (cholinergic/adrenergic).
-  • Adrenal medulla catecholamines (≈20% NE, ≈80% E).
-  • Cholinergic receptors: Nicotinic (NMJ, autonomic ganglia, brain) & Muscarinic (cardiac/smooth muscle, glands).
-  • Adrenergic receptors: α1, α2, β1, β2, β3 (locations & actions from lecture focus: α1, α2, β1, β2).
-  • Sympathetic vs Parasympathetic actions; single innervation organs; adrenal augmentation.
-
-  Author: ChatGPT (for Dr. Ahmed M. Sayed)
-  License: MIT
-
-  How to deploy on GitHub Pages
-  -----------------------------
-  1) Create a new public GitHub repository (e.g., ans-hero).
-  2) Save this file as `index.html` at the repo root and commit.
-  3) Repo → Settings → Pages → Build and deployment → Source = Deploy from a branch → Branch = main → Folder = /
-  4) Wait for publish → Your site: https://<username>.github.io/<repo>/
-
-  Notes
-  -----
-  • 100% self‑contained (no external libraries).
-  • Progress stored in localStorage. Works offline after first load.
-  • Designed for desktop + mobile.
--->
-<style>
-  :root{
-    --bg:#081120; --panel:#101a35; --panel2:#0c142a; --ink:#e9eeff; --muted:#aeb8d6;
-    --accent:#6ea8ff; --ok:#2fd28e; --warn:#ffd36e; --bad:#ff7a7a; --shadow:0 16px 36px rgba(0,0,0,.35);
-    --r:18px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,Segoe UI,Roboto,Helvetica,Arial}
-  a{color:var(--accent)}
-  .wrap{max-width:1100px;margin:0 auto;padding:22px}
-  header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:14px}
-  .brand{display:flex;gap:12px;align-items:center}
-  .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#7aa0ff,#3f66ff);box-shadow:var(--shadow)}
-  h1{margin:0;font-size:1.3rem;font-weight:800}
-  .pill{padding:6px 10px;border-radius:999px;background:#131d3b;color:var(--muted);font-weight:700;font-size:.82rem}
-  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));padding:16px;border-radius:var(--r);box-shadow:var(--shadow);margin:10px 0}
-  .grid{display:grid;gap:14px}
-  @media(min-width:960px){.grid{grid-template-columns:1.2fr .8fr}}
-  .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
-  button{appearance:none;border:none;padding:10px 14px;border-radius:14px;cursor:pointer;font-weight:800;background:#162455;color:var(--ink);box-shadow:var(--shadow);transition:.18s}
-  button:hover{transform:translateY(-1px)}
-  .primary{background:linear-gradient(135deg,#5a86ff,#3d63ff)}
-  .ghost{background:#0f1a3d}
-  .ok{background:linear-gradient(135deg,#2fd28e,#1caf73)}
-  .warn{background:linear-gradient(135deg,#ffd36e,#ffb347);color:#1b1e28}
-  .bad{background:linear-gradient(135deg,#ff7a7a,#ff5f5f)}
-  .row{display:flex;gap:12px;align-items:center}
-  .note{color:var(--muted)}
-  .meter{height:12px;background:#0b1330;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
-  .meter>span{display:block;height:100%;background:linear-gradient(90deg,#6ea8ff,#9dd0ff);width:0;transition:width .4s}
-  .meter.ok>span{background:linear-gradient(90deg,#2fd28e,#93f0c8)}
-  .meter.bad>span{background:linear-gradient(90deg,#ff8080,#ffc0c0)}
-  .panel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .box{background:#0e1733;border-radius:16px;padding:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-  .box h3{margin:0 0 8px;font-size:1rem}
-
-  .sim{height:240px;background:#0b1330;border-radius:14px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
-  .tile{position:absolute;border-radius:8px;padding:6px 10px;background:#1a2550;color:#dce6ff;font-size:.85rem;box-shadow:0 4px 10px rgba(0,0,0,.35);}
-  .drop{position:absolute;border:1px dashed rgba(255,255,255,.25);border-radius:10px}
-
-  .hud{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .hud .box p{margin:.2rem 0;color:var(--muted)}
-  .kbd{background:#0e1533;border:1px solid rgba(255,255,255,.1);padding:2px 6px;border-radius:6px}
-  .footer{opacity:.8;margin-top:14px;font-size:.9rem}
-  .toast{position:fixed;right:16px;bottom:16px;background:#0d1533;border:1px solid rgba(255,255,255,.1);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);display:none}
-  .show{display:block;animation:pop .5s ease}
-  @keyframes pop{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
-
-  .q{margin:.4rem 0}
-  .q b{color:#dce6ff}
-  .ans{display:inline-block;margin:.25rem .25rem 0 0;padding:6px 10px;border-radius:999px;background:#13204a;color:#dce6ff;cursor:pointer}
-  .ans.ok{background:#183e2e}
-  .ans.bad{background:#3e1b1b}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autonomic Nervous System — Match Quest (By Dr. Ahmed Sayed)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{ --flip: 0.6s; }
+    body{ font-family: 'Poppins', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial; }
+    .perspective{ perspective: 1000px; }
+    .card-inner{ position:relative; width:100%; height:100%; transform-style:preserve-3d; transition: transform var(--flip) ease; transform: rotateY(180deg); }
+    .card.flipped .card-inner{ transform: rotateY(0deg); }
+    .card-face{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:0.9rem; border-radius:0.75rem; box-shadow:0 4px 12px rgba(0,0,0,0.08); -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+    .card-front{ }
+    .card-back{ transform: rotateY(180deg); color:white; font-weight:700; font-size:1.25rem; letter-spacing:0.3px; }
+    .matched{ opacity:0.55; transform: scale(0.97); transition: opacity .3s, transform .3s; }
+    .fade-in{ animation:fade .35s ease both; }
+    @keyframes fade{ from{ opacity:0; transform: translateY(6px);} to{opacity:1; transform:none;} }
+  </style>
 </head>
-<body>
-  <div class="wrap">
-    <header>
-      <div class="brand">
-        <div class="logo"></div>
-        <div>
-          <h1>ANS Hero — Autonomic Physiology Game</h1>
-          <div class="note">Turn your Lecture 1 content into interactive mastery: neurotransmitters, receptors, and organ responses.</div>
-        </div>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+  <!-- START SCREEN -->
+  <section id="start" class="w-full max-w-3xl p-8 bg-white rounded-2xl shadow-xl fade-in">
+    <h1 class="text-4xl sm:text-5xl font-bold text-slate-800 mb-2">Autonomic Nervous System — Match Quest</h1>
+    <p class="text-slate-600 mb-6">By <span class="font-semibold">Dr. Ahmed Sayed</span></p>
+    <div class="grid sm:grid-cols-2 gap-4 text-slate-700 mb-8">
+      <div class="bg-red-50 border border-red-200 p-4 rounded-xl">
+        <p><span class="font-semibold text-red-600">Red Cards</span>: Receptors / transmitters / pathways.</p>
       </div>
-      <div class="row">
-        <span class="pill" id="progressPill">Progress: 0/5</span>
-        <button class="ghost" id="helpBtn" title="How to play">Help</button>
-        <button class="ghost" id="resetBtn" title="Reset progress">Reset</button>
+      <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl">
+        <p><span class="font-semibold text-blue-600">Blue Cards</span>: Organ effects / mechanisms / clinical notes.</p>
+      </div>
+      <div class="sm:col-span-2 text-sm text-slate-600">Match each <span class="font-semibold">red</span> card with its correct <span class="font-semibold">blue</span> partner. The fewer turns, the better your medal.</div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button id="btnStart" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-transform hover:scale-105 shadow-lg">Start Game</button>
+      <button id="btnHow" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-3 px-6 rounded-lg text-lg transition">How to Play</button>
+    </div>
+  </section>
+
+  <!-- HOW-TO MODAL -->
+  <div id="howModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg">
+      <h2 class="text-2xl font-bold text-slate-800 mb-2">How to Play</h2>
+      <ul class="list-disc pl-6 text-slate-700 space-y-2">
+        <li>Click two cards to flip them. If they match, they stay revealed.</li>
+        <li>Red = receptor/transmitter/pathway. Blue = effect/mechanism.</li>
+        <li>Finish all pairs in the fewest <span class="font-semibold">turns</span> to earn <span class="font-semibold">Gold / Silver / Bronze</span>.</li>
+      </ul>
+      <div class="text-right mt-4">
+        <button id="btnCloseHow" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME CONTAINER -->
+  <section id="game" class="w-full max-w-6xl hidden">
+    <header class="flex items-center justify-between mb-4">
+      <div>
+        <h1 class="text-3xl font-bold text-slate-800">ANS — Match Quest</h1>
+        <p class="text-slate-500">By Dr. Ahmed Sayed</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btnRestart" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2 px-4 rounded-lg">Restart</button>
+        <button id="btnNewSet" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg">New Set</button>
       </div>
     </header>
 
-    <div class="grid">
-      <div class="card">
-        <div class="toolbar">
-          <button class="primary" id="levelBtn">Start Level</button>
-          <button class="ok" id="checkBtn">Check</button>
-          <button class="warn" id="nextBtn">Next ▶</button>
-          <button class="bad" id="undoBtn">Undo</button>
-        </div>
-
-        <div class="panel">
-          <div class="box">
-            <h3 id="levelTitle">Level 1 · Neurotransmitter & Fiber Type</h3>
-            <div class="meter" title="Mastery">
-              <span id="masteryBar"></span>
-            </div>
-            <p class="note" id="levelBrief"></p>
-            <div class="sim" id="sim"></div>
-          </div>
-          <div class="box">
-            <h3>Score & Thermo Analogy</h3>
-            <div class="hud">
-              <div class="box">
-                <p><strong>Correct:</strong> <span id="scRight">0</span></p>
-                <p><strong>Attempts:</strong> <span id="scTry">0</span></p>
-                <p><strong>Streak:</strong> <span id="scStreak">0</span></p>
-              </div>
-              <div class="box">
-                <p><strong>Entropy (confusion):</strong> <span id="thermS">High → Low</span></p>
-                <p><strong>Energy (engagement):</strong> <span id="thermH">Driving & feedback</span></p>
-                <p class="note">Analogy: You reduce classroom "entropy" (misconceptions) while maintaining engagement and feedback loops.</p>
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- SCOREBOARD -->
+    <div class="grid grid-cols-3 gap-3 bg-white p-4 rounded-xl shadow mb-6">
+      <div class="text-center">
+        <p class="text-slate-500 text-sm">Turns</p>
+        <p id="turns" class="text-3xl font-bold text-slate-800">0</p>
       </div>
-
-      <div class="card" id="quizCard">
-        <h3>Quick Questions</h3>
-        <div id="quiz"></div>
+      <div class="text-center">
+        <p class="text-slate-500 text-sm">Pairs Found</p>
+        <p id="pairs" class="text-3xl font-bold text-slate-800">0 / 8</p>
+      </div>
+      <div class="text-center">
+        <p class="text-slate-500 text-sm">Trophies</p>
+        <div id="trophies" class="text-3xl"> </div>
       </div>
     </div>
 
-    <div class="footer">Keyboard: <span class="kbd">?</span> help, <span class="kbd">N</span> next. Progress auto‑saves.</div>
+    <!-- BOARD -->
+    <div id="board" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      <!-- Cards injected by JS -->
+    </div>
+  </section>
+
+  <!-- WIN MODAL -->
+  <div id="win" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 text-center max-w-md w-full transform transition-all scale-95 opacity-0">
+      <div id="winTrophy" class="text-8xl mb-4"></div>
+      <h2 id="winTitle" class="text-3xl font-bold text-slate-800 mb-2">Excellent!</h2>
+      <p id="winMsg" class="text-slate-600 mb-6 text-lg"></p>
+      <button id="btnPlayAgain" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-transform hover:scale-105 shadow-lg">Play Again</button>
+    </div>
   </div>
 
-  <div class="toast" id="toast"></div>
-
 <script>
-// -----------------------------
-// Data from the lecture (structured)
-// -----------------------------
-const LECTURE = {
-  neurotransmitters: {
-    cholinergic: [
-      'All preganglionic ANS fibers (symp & parasymp)',
-      'All postganglionic parasympathetic fibers',
-      'Sympathetic postganglionic to sweat glands only'
-    ],
-    adrenergic: [
-      'Most sympathetic postganglionic fibers (NE)'
-    ]
-  },
-  adrenalMedulla: {
-    mix: '≈20% norepinephrine + ≈80% epinephrine',
-    note: 'Modified sympathetic postganglionic neurons; NE methylated to E; stress enhances epinephrine.'
-  },
-  cholinergicReceptors: {
-    nicotinic: [
-      'Neuromuscular junction (skeletal; Somatic)',
-      'Postganglionic neurons in autonomic ganglia (symp & parasymp)',
-      'Neurons in the brain (CNS)'
-    ],
-    muscarinic: [
-      'Cardiac muscle & smooth muscle (Parasympathetic effector)',
-      'Glands'
-    ]
-  },
-  adrenergicReceptors: {
-    a1: {
-      location: ['Pupil of eye', 'Arterioles', 'Veins', 'GI tract sphincters', 'Liver'],
-      action: 'Excitatory'
-    },
-    a2: {
-      location: ['Presynaptic terminals'],
-      action: 'Inhibitory (↓ NE release when activated)'
-    },
-    b1: {
-      location: ['Heart'],
-      action: 'Excitatory (↑ HR and force)'
-    },
-    b2: {
-      location: ['Lung airways', 'Some large arteries'],
-      action: 'Inhibitory (bronchodilation)'
-    }
-  },
-  autonomicActions: {
-    sympathetic: [
-      'Fear, Fight or Flight',
-      '↑ Cardiac output & ventilation',
-      'Redirects blood to muscles',
-      '↑ Blood glucose',
-      '↓ Digestion & kidney filtration'
-    ],
-    parasympathetic: [
-      'Rest and Digest',
-      'Promotes secretion & motility of GI',
-      'Urination and defecation',
-      'Chief nerve: Vagus (X); also III, VII, IX'
-    ],
-    dualInnervation: 'Organs with both divisions usually have opposite effects.',
-    singleInnervation: [
-      'Adrenal medulla (sympathetic only)',
-      'Sweat glands (sympathetic only)',
-      'Kidney (sympathetic only)'
-    ],
-    vesselsNote: 'Blood vessels statement per lecture: innervated by parasympathetic only (used as-is for game items).'
-  }
-};
+  document.addEventListener('DOMContentLoaded', () => {
+    // UI refs
+    const start = document.getElementById('start');
+    const game = document.getElementById('game');
+    const board = document.getElementById('board');
+    const turnsEl = document.getElementById('turns');
+    const pairsEl = document.getElementById('pairs');
+    const trophiesEl = document.getElementById('trophies');
+    const btnStart = document.getElementById('btnStart');
+    const btnRestart = document.getElementById('btnRestart');
+    const btnNewSet = document.getElementById('btnNewSet');
+    const win = document.getElementById('win');
+    const winTrophy = document.getElementById('winTrophy');
+    const winTitle = document.getElementById('winTitle');
+    const winMsg = document.getElementById('winMsg');
+    const btnPlayAgain = document.getElementById('btnPlayAgain');
+    const how = document.getElementById('howModal');
+    const btnHow = document.getElementById('btnHow');
+    const btnCloseHow = document.getElementById('btnCloseHow');
 
-// -----------------------------
-// Levels definition
-// -----------------------------
-const LEVELS = [
-  {
-    title: 'Level 1 · Neurotransmitter & Fiber Type',
-    brief: 'Drag each fiber description to CHOLINERGIC (ACh) or ADRENERGIC (NE).',
-    type: 'drag2',
-    sources: [
-      ...LECTURE.neurotransmitters.cholinergic.map(t=>({text:t, group:'Cholinergic'})),
-      ...LECTURE.neurotransmitters.adrenergic.map(t=>({text:t, group:'Adrenergic'}))
-    ],
-    bins: ['Cholinergic','Adrenergic']
-  },
-  {
-    title: 'Level 2 · Cholinergic Receptors',
-    brief: 'Sort sites into NICOTINIC vs MUSCARINIC.',
-    type: 'drag2',
-    sources: [
-      ...LECTURE.cholinergicReceptors.nicotinic.map(t=>({text:t, group:'Nicotinic'})),
-      ...LECTURE.cholinergicReceptors.muscarinic.map(t=>({text:t, group:'Muscarinic'}))
-    ],
-    bins: ['Nicotinic','Muscarinic']
-  },
-  {
-    title: 'Level 3 · Adrenergic Receptors',
-    brief: 'Match locations/actions to α1, α2, β1, or β2.',
-    type: 'dragN',
-    sources: [
-      ...LECTURE.adrenergicReceptors.a1.location.map(t=>({text:`${t} — (Excitatory)`, group:'α1'})),
-      {text:'Presynaptic terminal — (↓ NE release)', group:'α2'},
-      {text:'Heart — (↑ HR, ↑ force)', group:'β1'},
-      {text:'Lung airways — (Bronchodilation)', group:'β2'}
-    ],
-    bins: ['α1','α2','β1','β2']
-  },
-  {
-    title: 'Level 4 · Adrenal Medulla Mix',
-    brief: 'Choose the catecholamine ratio released into blood under stress.',
-    type: 'quiz',
-    questions: [
-      {
-        q: 'Adrenal medulla release mix is approximately:',
-        options: ['50% NE : 50% E','20% NE : 80% E','80% NE : 20% E'],
-        correct: 1,
-        explain: 'Chromaffin cells release ≈20% norepinephrine and ≈80% epinephrine.'
+    // ---- ANS PAIRS POOL ----
+    // red: receptor/transmitter/pathway  |  blue: effect/mechanism/clinical
+    const POOL = [
+      // β1 / heart
+      pair('β₁ receptor (adrenergic)', 'Heart: ↑ rate (chronotropy) & ↑ contractility (inotropy)'),
+      pair('β₁ antagonist (e.g., metoprolol)', '↓ heart rate & ↓ myocardial O₂ demand (angina benefit)'),
+
+      // β2 / bronchi & vessels
+      pair('β₂ receptor (adrenergic)', 'Bronchi: relaxation → bronchodilation'),
+      pair('β₂ agonist (e.g., salbutamol)', 'First‑line relief in acute bronchospasm (asthma)'),
+
+      // α1 / vessels, pupil, sphincters
+      pair('α₁ receptor (adrenergic)', 'Arterioles/veins: vasoconstriction'),
+      pair('α₁ agonist (e.g., phenylephrine)', 'Nasal decongestion via mucosal vasoconstriction'),
+      pair('α₁ receptor (iris radial muscle)', 'Mydriasis (pupil dilation) without cycloplegia'),
+      pair('α₁ on GI sphincters', '↑ sphincter tone (contraction)'),
+
+      // α2 presynaptic
+      pair('α₂ receptor (presynaptic autoreceptor)', '↓ norepinephrine release (negative feedback)'),
+      pair('α₂ antagonist', '↑ norepinephrine release (removes presynaptic brake)'),
+
+      // Muscarinic (parasympathetic effectors)
+      pair('Muscarinic receptor (M₃) — GI', '↑ peristalsis and secretion'),
+      pair('Muscarinic agonist (eye sphincter)', 'Miosis (pupil constriction)'),
+      pair('Muscarinic antagonist (e.g., atropine)', 'Mydriasis; can worsen angle‑closure glaucoma'),
+      pair('Muscarinic (M₂) — heart', '↓ SA/AV node activity → bradycardia'),
+
+      // Nicotinic & cholinergic special cases
+      pair('Preganglionic fibers (SNS & PSNS): ACh → nicotinic', 'Fast synaptic transmission at autonomic ganglia'),
+      pair('Sympathetic cholinergic (eccrine sweat glands)', 'Sweating via muscarinic receptors (classic exception)'),
+
+      // Liver & metabolic
+      pair('Catecholamines (α₁/β₂) — liver', 'Glycogenolysis / ↑ plasma glucose (fight or flight)'),
+
+      // Adrenal medulla
+      pair('Adrenal medulla (chromaffin cells)', 'Secretes ~80% epinephrine / ~20% norepinephrine'),
+    ];
+
+    // Helper to create a structured pair
+    function pair(red, blue){ return { red:{text:red}, blue:{text:blue} } }
+
+    // Game state
+    const PAIRS_PER_ROUND = 8; // 16 cards
+    let flipped = [];
+    let found = 0;
+    let turns = 0;
+    let lock = false;
+
+    let currentRound = [];
+
+    // Start / Restart
+    btnStart.addEventListener('click', () => { start.classList.add('hidden'); game.classList.remove('hidden'); newRound(); });
+    btnRestart.addEventListener('click', () => newRound(true));
+    btnNewSet.addEventListener('click', () => newRound(false, true));
+
+    btnHow.addEventListener('click', () => { how.classList.remove('hidden'); how.classList.add('flex'); });
+    btnCloseHow.addEventListener('click', () => { how.classList.add('hidden'); how.classList.remove('flex'); });
+
+    btnPlayAgain.addEventListener('click', () => { hideWin(); newRound(); });
+
+    function newRound(resetOnly=false, forceNewSet=false){
+      flipped = []; found = 0; turns = 0; lock = false;
+      board.innerHTML = '';
+      trophiesEl.innerHTML = '';
+      turnsEl.textContent = '0';
+      pairsEl.textContent = `0 / ${PAIRS_PER_ROUND}`;
+
+      if(!resetOnly){
+        // build a fresh selection of 8 unique pairs
+        currentRound = pickRandomPairs(POOL, PAIRS_PER_ROUND);
+      } else if(forceNewSet){
+        currentRound = pickRandomPairs(POOL, PAIRS_PER_ROUND);
       }
-    ]
-  },
-  {
-    title: 'Level 5 · Autonomic Actions',
-    brief: 'Classify statements as Sympathetic (Fight/Flight) or Parasympathetic (Rest/Digest).',
-    type: 'drag2',
-    sources: [
-      ...LECTURE.autonomicActions.sympathetic.map(t=>({text:t, group:'Sympathetic'})),
-      ...LECTURE.autonomicActions.parasympathetic.map(t=>({text:t, group:'Parasympathetic'}))
-    ],
-    bins: ['Sympathetic','Parasympathetic']
-  }
-];
 
-// -----------------------------
-// State and helpers
-// -----------------------------
-let STATE = { lvl: 0, right: 0, tries: 0, streak: 0, history: [] };
-const el = id=> document.getElementById(id);
-const toast = msg=>{ const t=el('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); };
-function save(){ localStorage.setItem('ansHero', JSON.stringify(STATE)); }
-function load(){ const s=localStorage.getItem('ansHero'); if(s){ try{const o=JSON.parse(s); Object.assign(STATE,o);}catch(e){} } }
-function updHUD(){ el('scRight').textContent=STATE.right; el('scTry').textContent=STATE.tries; el('scStreak').textContent=STATE.streak; const m = Math.min(1, STATE.right/Math.max(1,STATE.tries)); el('masteryBar').style.width=(m*100)+'%'; el('progressPill').textContent=`Progress: ${Math.min(STATE.lvl+1,LEVELS.length)}/${LEVELS.length}`; }
-function resetProgress(){ if(confirm('Reset all progress?')){ STATE={lvl:0,right:0,tries:0,streak:0,history:[]}; save(); renderLevel(); toast('Progress reset.'); } }
-function pushHistory(){ STATE.history.push(JSON.stringify(STATE)); if(STATE.history.length>30) STATE.history.shift(); }
-function undo(){ if(!STATE.history.length) return; const prev=STATE.history.pop(); Object.assign(STATE, JSON.parse(prev)); renderLevel(); toast('Undid last action.'); }
+      // flatten to cards
+      const cards = [];
+      currentRound.forEach((p, i) => {
+        const id = i+1;
+        cards.push(card('red', p.red.text, id));
+        cards.push(card('blue', p.blue.text, id));
+      });
 
-// -----------------------------
-// Render levels
-// -----------------------------
-const sim = el('sim');
-function clearSim(){ sim.innerHTML=''; }
+      // shuffle and render
+      shuffle(cards);
+      cards.forEach(c => board.appendChild(renderCard(c)) );
 
-function renderDragLevel(level){
-  clearSim();
-  const bins = level.bins;
-  const cols = bins.map((b,i)=>{ const d=document.createElement('div'); d.className='drop'; d.style.left=(10+i*(sim.clientWidth/bins.length)+10)+'px'; d.style.top='20px'; d.style.width=(sim.clientWidth/bins.length-30)+'px'; d.style.height=(sim.clientHeight-40)+'px'; d.dataset.bin=b; sim.appendChild(d); const lbl=document.createElement('div'); lbl.className='tile'; lbl.style.left=(parseInt(d.style.left)+8)+'px'; lbl.style.top='-2px'; lbl.textContent=b; lbl.style.background='#20305f'; sim.appendChild(lbl); return d; });
+      hideWin();
+    }
 
-  // spawn tiles
-  const items = level.sources
-    .map((s,idx)=>({id:idx,text:s.text,group:s.group}))
-    .sort(()=>Math.random()-0.5);
+    function pickRandomPairs(pool, n){
+      const idx = [...Array(pool.length).keys()]; shuffle(idx);
+      return idx.slice(0,n).map(i => pool[i]);
+    }
 
-  items.forEach((it,k)=>{
-    const t=document.createElement('div'); t.className='tile'; t.textContent=it.text; t.style.left=(12+Math.random()*(sim.clientWidth-160))+'px'; t.style.top=(20+Math.random()*(sim.clientHeight-60))+'px'; t.draggable=true; t.dataset.group=it.group; t.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', JSON.stringify({group:it.group,id:it.id})); pushHistory(); }); sim.appendChild(t);
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a }
+
+    function card(kind, text, matchId){ return { kind, text, matchId } }
+
+    function renderCard(info){
+      const wrap = document.createElement('div');
+      wrap.className = 'card perspective h-40 sm:h-48 cursor-pointer';
+      wrap.dataset.matchId = info.matchId;
+      wrap.dataset.kind = info.kind;
+
+      const inner = document.createElement('div'); inner.className = 'card-inner';
+
+      const front = document.createElement('div');
+      const back = document.createElement('div');
+
+      front.className = 'card-face card-front font-semibold text-base sm:text-lg';
+      back.className = 'card-face card-back';
+
+      if(info.kind==='red'){
+        front.classList.add('bg-red-100','text-red-800','border-2','border-red-300');
+        back.classList.add('bg-red-500'); back.textContent = 'Receptor / Pathway';
+      } else {
+        front.classList.add('bg-blue-100','text-blue-800','border-2','border-blue-300');
+        back.classList.add('bg-blue-500'); back.textContent = 'Effect / Mechanism';
+      }
+
+      front.textContent = info.text;
+      inner.appendChild(front); inner.appendChild(back); wrap.appendChild(inner);
+
+      wrap.addEventListener('click', () => onCard(wrap));
+      return wrap;
+    }
+
+    function onCard(el){
+      if(lock || el.classList.contains('flipped') || el.classList.contains('matched')) return;
+      el.classList.add('flipped');
+      flipped.push(el);
+      if(flipped.length===2){ check(); }
+    }
+
+    function check(){
+      lock = true; turns++; turnsEl.textContent = String(turns);
+      const [a,b] = flipped;
+      const isMatch = (a.dataset.matchId===b.dataset.matchId) && (a.dataset.kind!==b.dataset.kind);
+      if(isMatch){
+        flipped.forEach(c => c.classList.add('matched'));
+        found++; pairsEl.textContent = `${found} / ${PAIRS_PER_ROUND}`;
+        resetFlip();
+        if(found===PAIRS_PER_ROUND){ setTimeout(showWin, 450); }
+      } else {
+        setTimeout(()=>{ flipped.forEach(c => c.classList.remove('flipped')); resetFlip(); }, 900);
+      }
+    }
+
+    function resetFlip(){ flipped = []; lock = false; }
+
+    function showWin(){
+      const { medal, label } = medalFor(turns);
+      winTrophy.innerHTML = medal;
+      winTitle.textContent = label;
+      winMsg.textContent = `Completed in ${turns} turns.`;
+      trophiesEl.innerHTML += medal;
+      win.classList.remove('hidden'); win.classList.add('flex');
+      setTimeout(()=>{ const d = win.querySelector('div'); d.classList.remove('scale-95','opacity-0'); },10);
+    }
+
+    function hideWin(){
+      win.classList.add('hidden'); win.classList.remove('flex');
+      const d = win.querySelector('div'); d.classList.add('scale-95','opacity-0');
+    }
+
+    function medalFor(t){
+      if(t<=12) return { medal:'<span class="text-amber-400">🏆</span>', label:'Gold Medalist!' };
+      if(t<=18) return { medal:'<span class="text-gray-400">🥈</span>', label:'Silver Medalist!' };
+      return { medal:'<span class="text-orange-600">🥉</span>', label:'Bronze Medalist!' };
+    }
   });
-
-  // drag handlers
-  sim.querySelectorAll('.drop').forEach(d=>{
-    d.addEventListener('dragover',e=>e.preventDefault());
-    d.addEventListener('drop',e=>{
-      e.preventDefault();
-      const data=JSON.parse(e.dataTransfer.getData('text/plain'));
-      const tile=[...sim.querySelectorAll('.tile')].find(x=>x.dataset.group===data.group && x.textContent.includes(''+data.id)===false && x.textContent.startsWith('') );
-      // find nearest tile by text match (simple approach)
-      const sel=[...sim.querySelectorAll('.tile')].find(x=>x.textContent.includes(data.group)===false && x.dataset.group===data.group && x.dragged!==true) || [...sim.querySelectorAll('.tile')].find(x=>x.dataset.group===data.group);
-      const t=sel; if(!t) return;
-      t.style.left=(parseInt(d.style.left)+18)+'px';
-      t.style.top=(parseInt(d.style.top)+18 + Math.random()* (parseInt(d.style.height)-60))+'px';
-      t.dragged=true;
-    });
-  });
-}
-
-function checkDragLevel(level){
-  const drops=[...sim.querySelectorAll('.drop')];
-  let good=0, total=0; [...sim.querySelectorAll('.tile')].forEach(t=>{ if(drops.length){ const bin=drops.reduce((best,d)=>{ const dx=(parseInt(t.style.left)||0)-(parseInt(d.style.left)||0); const dy=(parseInt(t.style.top)||0)-(parseInt(d.style.top)||0); const inside = (parseInt(t.style.left)>=parseInt(d.style.left) && parseInt(t.style.left)<=parseInt(d.style.left)+parseInt(d.style.width) && parseInt(t.style.top)>=parseInt(d.style.top) && parseInt(t.style.top)<=parseInt(d.style.top)+parseInt(d.style.height)); if(inside) return d; return best; },null); if(bin){ total++; if(t.dataset.group===bin.dataset.bin) good++; } }); });
-  STATE.tries+= Math.max(1,total);
-  STATE.right+= good;
-  STATE.streak = good===total? STATE.streak+1:0;
-  updHUD();
-  toast(good===total? 'Perfect classification!':'Keep refining placement.');
-}
-
-function renderQuiz(level){
-  clearSim();
-  const qwrap=document.getElementById('quiz'); qwrap.innerHTML='';
-  level.questions.forEach((Q,qi)=>{
-    const d=document.createElement('div'); d.className='q'; d.innerHTML=`<b>Q${qi+1}.</b> ${Q.q}`;
-    Q.options.forEach((opt,oi)=>{
-      const a=document.createElement('span'); a.className='ans'; a.textContent=opt; a.addEventListener('click',()=>{ STATE.tries++; if(oi===Q.correct){ STATE.right++; STATE.streak++; a.classList.add('ok'); toast('Correct'); } else { STATE.streak=0; a.classList.add('bad'); toast('Try again'); } updHUD(); const exp=document.createElement('div'); exp.className='note'; exp.textContent=Q.explain; d.appendChild(exp); }); d.appendChild(a);
-    });
-    qwrap.appendChild(d);
-  });
-}
-
-function renderLevel(){
-  const L=LEVELS[STATE.lvl];
-  el('levelTitle').textContent=L.title;
-  el('levelBrief').textContent=L.brief;
-  el('quiz').innerHTML='';
-  if(L.type==='drag2' || L.type==='dragN') renderDragLevel(L);
-  if(L.type==='quiz') renderQuiz(L);
-  updHUD();
-}
-
-function checkLevel(){
-  const L=LEVELS[STATE.lvl];
-  if(L.type==='drag2' || L.type==='dragN') checkDragLevel(L);
-  if(L.type==='quiz') toast('Answers are checked per click.');
-}
-
-function nextLevel(){ STATE.lvl = (STATE.lvl+1)%LEVELS.length; save(); renderLevel(); }
-
-// -----------------------------
-// Events
-// -----------------------------
-window.addEventListener('resize', renderLevel);
-
-document.getElementById('levelBtn').addEventListener('click', ()=>{ pushHistory(); renderLevel(); toast('Level loaded. Drag items into the correct bins.'); });
-document.getElementById('checkBtn').addEventListener('click', ()=>{ pushHistory(); checkLevel(); });
-document.getElementById('nextBtn').addEventListener('click', ()=>{ nextLevel(); toast('Next level'); });
-document.getElementById('undoBtn').addEventListener('click', undo);
-document.getElementById('resetBtn').addEventListener('click', resetProgress);
-
-document.getElementById('helpBtn').addEventListener('click', ()=>{
-  alert(
-    'How to play:\n\n'+
-    '• Drag concepts into the correct bins (e.g., CHOLINERGIC vs ADRENERGIC).\n'+
-    '• Click Check to score; proceed when confident.\n'+
-    '• Quick quiz questions appear on some levels.\n\n'+
-    'Goal: Achieve mastery across neurotransmitters, receptors, and organ actions — mirroring your Lecture 1.'
-  );
-});
-
-window.addEventListener('keydown', (e)=>{ if(e.key==='?' ) document.getElementById('helpBtn').click(); if(e.key==='n' || e.key==='N') nextLevel(); });
-
-// -----------------------------
-// Init
-// -----------------------------
-function init(){ load(); renderLevel(); }
-init();
 </script>
 </body>
 </html>
